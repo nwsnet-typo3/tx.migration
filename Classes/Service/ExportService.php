@@ -199,19 +199,15 @@ class ExportService
      * @param string $tableName
      * @return array
      */
-    protected function getPropertiesFromIdentifierAndTable(int $identifier, string $tableName): array
+    protected function getPropertiesFromIdentifierAndTable($identifier, $tableName)
     {
-        $queryBuilder = DatabaseUtility::getQueryBuilderForTable($tableName, true);
-        $rows = (array)$queryBuilder
-            ->select('*')
-            ->from($tableName)
-            ->where('uid=' . $identifier)
-            ->execute()
-            ->fetchAll();
-        if (!empty($rows[0]['uid'])) {
-            return $rows[0];
-        }
-        return [];
+        $res = $GLOBALS['TYPO3_DB']->exec_SELECTquery(
+            '*',
+            $tableName,
+            'uid=' . (int)$identifier
+        );
+        $row = $GLOBALS['TYPO3_DB']->sql_fetch_assoc($res);
+        return is_array($row) ? $row : [];
     }
 
     /**
@@ -219,16 +215,18 @@ class ExportService
      * @param string $tableName
      * @return array
      */
-    protected function getRecordsFromPageAndTable(int $pageIdentifier, string $tableName): array
+    protected function getRecordsFromPageAndTable($pageIdentifier, $tableName)
     {
-        $queryBuilder = DatabaseUtility::getQueryBuilderForTable($tableName);
-        $queryBuilder->getRestrictions()->removeByType(HiddenRestriction::class);
-        return (array)$queryBuilder
-            ->select('*')
-            ->from($tableName)
-            ->where('pid=' . $pageIdentifier)
-            ->execute()
-            ->fetchAll();
+        $res = $GLOBALS['TYPO3_DB']->exec_SELECTquery(
+            '*',
+            $tableName,
+            'pid=' . (int)$pageIdentifier
+        );
+        $records = [];
+        while ($row = $GLOBALS['TYPO3_DB']->sql_fetch_assoc($res)) {
+            $records[] = $row;
+        }
+        return $records;
     }
 
     /**

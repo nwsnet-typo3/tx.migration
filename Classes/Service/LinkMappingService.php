@@ -217,19 +217,15 @@ class LinkMappingService
      * @param string $tableName
      * @return array
      */
-    protected function getPropertiesFromIdentifierAndTable(int $identifier, string $tableName): array
+    protected function getPropertiesFromIdentifierAndTable($identifier, $tableName)
     {
-        $queryBuilder = DatabaseUtility::getQueryBuilderForTable($tableName, true);
-        $rows = (array)$queryBuilder
-            ->select('*')
-            ->from($tableName)
-            ->where('uid=' . $identifier)
-            ->execute()
-            ->fetchAll();
-        if (!empty($rows[0]['uid'])) {
-            return $rows[0];
-        }
-        return [];
+        $res = $GLOBALS['TYPO3_DB']->exec_SELECTquery(
+            '*',
+            $tableName,
+            'uid=' . (int)$identifier
+        );
+        $row = $GLOBALS['TYPO3_DB']->sql_fetch_assoc($res);
+        return is_array($row) ? $row : [];
     }
 
     /**
@@ -240,11 +236,12 @@ class LinkMappingService
     protected function updateRecord(array $properties, string $tableName)
     {
         if (!empty($properties['uid'])) {
-            $connection = DatabaseUtility::getConnectionForTable($tableName);
-            $connection->update(
+            $uid = (int)$properties['uid'];
+            unset($properties['uid']); // uid darf im UPDATE nicht gesetzt werden
+            $GLOBALS['TYPO3_DB']->exec_UPDATEquery(
                 $tableName,
-                $properties,
-                ['uid' => (int)$properties['uid']]
+                'uid=' . $uid,
+                $properties
             );
         }
     }

@@ -577,18 +577,25 @@ class ContentMigrator extends AbstractMigrator implements MigratorInterface
      */
     protected function cleanLocalization()
     {
-        // 1. set localized content elements to hidden if parent ce are also hidden
-        $sql = 'update tt_content c
-          left join tt_content c2 on c.uid = c2.l18n_parent
-          set c2.hidden = c.hidden
-          where c2.sys_language_uid > 0 and c.sys_language_uid = 0 and c.hidden = 1;';
-        $connection = DatabaseUtility::getConnectionForTable('tt_content');
-        $connection->query($sql)->execute();
+        // 1. Lokalisierte Inhalte verstecken, wenn Original auch versteckt ist
+        $sql = 'UPDATE tt_content c
+        LEFT JOIN tt_content c2 ON c.uid = c2.l18n_parent
+        SET c2.hidden = c.hidden
+        WHERE c2.sys_language_uid > 0 AND c.sys_language_uid = 0 AND c.hidden = 1;';
+        $GLOBALS['TYPO3_DB']->sql_query($sql);
 
-        // 2. break relation between localized ce and parents
-        $this->getDatabase()->exec_UPDATEquery($this->tableName, 'deleted=0', ['l18n_parent' => 0]);
+        // 2. Relation zwischen lokalisierten Elementen und Eltern trennen
+        $GLOBALS['TYPO3_DB']->exec_UPDATEquery(
+            $this->tableName,
+            'deleted=0',
+            ['l18n_parent' => 0]
+        );
 
-        // 3. set "all languages" to default language for ce
-        $this->getDatabase()->exec_UPDATEquery($this->tableName, 'sys_language_uid=-1', ['sys_language_uid' => 0]);
+        // 3. „Alle Sprachen“-Inhalte auf Standard-Sprache setzen
+        $GLOBALS['TYPO3_DB']->exec_UPDATEquery(
+            $this->tableName,
+            'sys_language_uid=-1',
+            ['sys_language_uid' => 0]
+        );
     }
 }

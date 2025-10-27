@@ -1,60 +1,38 @@
 <?php
+
 namespace In2code\Migration\Utility;
 
-use Doctrine\DBAL\DBALException;
-use TYPO3\CMS\Core\Database\Connection;
-use TYPO3\CMS\Core\Database\ConnectionPool;
-use TYPO3\CMS\Core\Database\Query\QueryBuilder;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
 /**
- * Class DatabaseUtility
+ * Class DatabaseUtility (downgraded for TYPO3 < 8)
  */
 class DatabaseUtility
 {
-    /**
-     * Cache existing fields
-     *
-     * @var array
-     */
     protected static $fieldsExisting = [];
 
     /**
-     * @param string $tableName
-     * @param bool $removeRestrictions
-     * @return QueryBuilder
+     * TYPO3_DB hat keinen QueryBuilder — Dummy für Kompatibilität
      */
-    public static function getQueryBuilderForTable(string $tableName, bool $removeRestrictions = false): QueryBuilder
+    public static function getQueryBuilderForTable(string $tableName, bool $removeRestrictions = false)
     {
-        /** @var QueryBuilder $queryBuilder */
-        $queryBuilder = GeneralUtility::makeInstance(ConnectionPool::class)->getQueryBuilderForTable($tableName);
-        if ($removeRestrictions === true) {
-            $queryBuilder->getRestrictions()->removeAll();
-        }
-        return $queryBuilder;
+        throw new \RuntimeException('getQueryBuilderForTable is not supported in TYPO3 7.6. Use direct access via $GLOBALS[\'TYPO3_DB\']', 1624454866);
     }
 
     /**
-     * @param string $tableName
-     * @return Connection
+     * TYPO3_DB: Direkter Zugriff über $GLOBALS['TYPO3_DB']
      */
-    public static function getConnectionForTable(string $tableName): Connection
+    public static function getConnectionForTable(string $tableName)
     {
-        return GeneralUtility::makeInstance(ConnectionPool::class)->getConnectionForTable($tableName);
+        throw new \RuntimeException('getConnectionForTable is not supported in TYPO3 7.6. Use direct access via $GLOBALS[\'TYPO3_DB\']', 1624454867);
     }
 
-    /**
-     * @param string $tableName
-     * @return bool
-     * @throws DBALException
-     */
     public static function isTableExisting(string $tableName): bool
     {
         $existing = false;
-        $connection = self::getConnectionForTable($tableName);
-        $queryResult = $connection->query('show tables;')->fetchAll();
-        foreach ($queryResult as $tableProperties) {
-            if (in_array($tableName, array_values($tableProperties))) {
+        $res = $GLOBALS['TYPO3_DB']->sql_query('SHOW TABLES;');
+        while ($row = $GLOBALS['TYPO3_DB']->sql_fetch_assoc($res)) {
+            if (in_array($tableName, $row)) {
                 $existing = true;
                 break;
             }
@@ -62,20 +40,13 @@ class DatabaseUtility
         return $existing;
     }
 
-    /**
-     * @param string $fieldName
-     * @param string $tableName
-     * @return bool
-     * @throws DBALException
-     */
     public static function isFieldExistingInTable(string $fieldName, string $tableName): bool
     {
         $found = false;
-        if (isset(self::$fieldsExisting[$tableName][$fieldName]) === false) {
-            $connection = self::getConnectionForTable($tableName);
-            $queryResult = $connection->query('describe ' . $tableName . ';')->fetchAll();
-            foreach ($queryResult as $fieldProperties) {
-                if ($fieldProperties['Field'] === $fieldName) {
+        if (!isset(self::$fieldsExisting[$tableName][$fieldName])) {
+            $res = $GLOBALS['TYPO3_DB']->sql_query('DESCRIBE ' . $tableName . ';');
+            while ($row = $GLOBALS['TYPO3_DB']->sql_fetch_assoc($res)) {
+                if ($row['Field'] === $fieldName) {
                     $found = true;
                     break;
                 }
@@ -87,27 +58,18 @@ class DatabaseUtility
         return $found;
     }
 
-    /**
-     * @param int $storage
-     * @param string $identifier
-     * @return string
-     * @throws DBALException
-     */
-    public static function getFilePathAndNameByStorageAndIdentifier(int $storage, string $identifier): string
+    public static function getFilePathAndNameByStorageAndIdentifier(int $storage,string $identifier): string
     {
         return self::getPathFromStorage($storage) . ltrim($identifier, '/');
     }
 
-    /**
-     * @param int $storage
-     * @return string
-     * @throws DBALException
-     */
-    protected static function getPathFromStorage(int $storage): string
+    protected static function getPathFromStorage($storage)
     {
-        $sql = 'select ExtractValue(configuration, \'//T3FlexForms/data/sheet[@index="sDEF"]/language/field[@index="basePath"]/value\') path from sys_file_storage where uid = "' . $storage . '"';
-        $connection = self::getConnectionForTable('sys_file_storage');
-        $path = $connection->executeQuery($sql)->fetchColumn(0);
-        return (string)$path;
+        $sql = 'SELECT ExtractValue(configuration, \'//T3FlexForms/data/sheet[@index="sDEF"]/language/field[@index="basePath"]/value\') AS path
+                FROM sys_file_storage
+                WHERE uid = ' . (int)$storage;
+        $res = $GLOBALS['TYPO3_DB']->sql_query($sql);
+        $row = $GLOBALS['TYPO3_DB']->sql_fetch_assoc($res);
+        return (string)$row['path'];
     }
 }

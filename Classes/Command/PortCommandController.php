@@ -107,14 +107,14 @@ class PortCommandController extends CommandController
      * @param int $pid
      * @return bool
      */
-    protected function isPageExisting(int $pid): bool
+    protected function isPageExisting($pid)
     {
-        $queryBuilder = DatabaseUtility::getQueryBuilderForTable('pages', true);
-        return (int)$queryBuilder
-                ->select('uid')
-                ->from('pages')
-                ->where('uid=' . (int)$pid)
-                ->execute()
-                ->fetchColumn(0) > 0;
+        $res = $GLOBALS['TYPO3_DB']->exec_SELECTquery(
+            'uid',
+            'pages',
+            'uid=' . (int)$pid
+        );
+        $row = $GLOBALS['TYPO3_DB']->sql_fetch_assoc($res);
+        return (int)$row['uid'] > 0;
     }
 }

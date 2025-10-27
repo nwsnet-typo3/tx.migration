@@ -200,13 +200,13 @@ class ImportService
      */
     protected function findFileUidByStorageAndIdentifier(string $identifier, int $storage): int
     {
-        $queryBuilder = DatabaseUtility::getQueryBuilderForTable('sys_file');
-        return (int)$queryBuilder
-            ->select('uid')
-            ->from('sys_file')
-            ->where('storage=' . $storage . ' and identifier="' . $identifier . '"')
-            ->execute()
-            ->fetchColumn(0);
+        $res = $GLOBALS['TYPO3_DB']->exec_SELECTquery(
+            'uid',
+            'sys_file',
+            'storage=' . (int)$storage . ' AND identifier=' . $GLOBALS['TYPO3_DB']->fullQuoteStr($identifier, 'sys_file')
+        );
+        $row = $GLOBALS['TYPO3_DB']->sql_fetch_assoc($res);
+        return (int)$row['uid'];
     }
 
     /**
